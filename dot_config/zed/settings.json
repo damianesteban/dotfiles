@@ -1,0 +1,97 @@
+// Zed settings
+//
+// For information on how to configure Zed, see the Zed
+// documentation: https://zed.dev/docs/configuring-zed
+//
+// To see all of Zed's default settings without changing your
+// custom settings, run `zed: open default settings` from the
+// command palette (cmd-shift-p / ctrl-shift-p)
+{
+  "show_edit_predictions": false,
+  "proxy": "",
+  "cli_default_open_behavior": "existing_window",
+  "agent_servers": {
+    "opencode": {
+      "type": "registry",
+    },
+  },
+  "project_panel": {
+    "dock": "left",
+  },
+  "outline_panel": {
+    "dock": "left",
+  },
+  "collaboration_panel": {
+    "dock": "left",
+  },
+  "git_panel": {
+    "dock": "left",
+  },
+  "edit_predictions": {
+    "provider": "zed",
+  },
+  "context_servers": {
+    "mcp-server-context7": {
+      "enabled": true,
+      "settings": {
+        "context7_api_key": "",
+      },
+    },
+    "posthog": {
+      "enabled": true,
+      "url": "https://mcp.posthog.com/mcp"
+    },
+  },
+  "lsp": {
+    "vtsls": {
+      "settings": {
+        "typescript": {
+          "updateImportsOnFileMove": {
+            "enabled": "always",
+          },
+        },
+        "javascript": {
+          "updateImportsOnFileMove": {
+            "enabled": "always",
+          },
+        },
+      },
+      "enable_lsp_tasks": true,
+    },
+  },
+  "disable_ai": false,
+  "terminal": {
+    "font_family": "JetBrainsMono Nerd Font Mono",
+    "font_size": 12.0,
+  },
+  "icon_theme": "Base Charmed Icons",
+  "agent": {
+    "dock": "right",
+    "default_model": {
+      "provider": "ollama",
+      "model": "goekdenizguelmez/JOSIEFIED-Qwen3:latest",
+      "enable_thinking": false,
+    },
+    "inline_assistant_model": {
+      "provider": "ollama",
+      "model": "goekdenizguelmez/JOSIEFIED-Qwen3:latest",
+      "enable_thinking": false,
+    },
+    "tool_permissions": {
+      "default": "allow",
+    },
+    "play_sound_when_agent_done": "always",
+    "model_parameters": [],
+  },
+  "autosave": "on_focus_change",
+  "vim_mode": true,
+  "ui_font_size": 14,
+  "buffer_font_size": 12.0,
+  "ui_font_family": "JetBrainsMono Nerd Font",
+  "buffer_font_family": "Operator Mono Lig",
+  "theme": {
+    "mode": "dark",
+    "light": "Hex Ayu Mirage",
+    "dark": "Everforest Dark Soft (material)",
+  },
+}

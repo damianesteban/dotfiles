@@ -389,6 +389,9 @@ tmux_conf_urlscan_options="--compact --dedupe"
 # start with mouse mode enabled
 set -g mouse on
 
+# double-click a pane to zoom it full-window; double-click again to restore
+bind -n DoubleClick1Pane select-pane -t '{mouse}' \; resize-pane -Z
+
 # force Vi mode
 #   really you should export VISUAL or EDITOR environment variable, see manual
 #set -g status-keys vi

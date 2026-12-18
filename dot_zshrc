@@ -13,6 +13,11 @@ zplug load --verbose
 
 alias cat='bat'
 alias ls='lsd'
+alias tailscale='TAILSCALE_BE_CLI=1 /Applications/Tailscale.app/Contents/MacOS/Tailscale'
+alias e1s-dev='e1s --profile eddi-dev-admin --region us-east-1'
+alias e1s-staging='e1s --profile eddi-staging-admin --region us-east-1'
+alias e1s-prod='e1s --profile eddi-prod-admin --region us-east-1'
+alias fabro-token='aws secretsmanager get-secret-value --secret-id fabro/dev-token --query SecretString --output text --profile eddi-tooling-admin --region us-east-1 | tr -d '\n' | pbcopy'
 export PATH="$HOME/.bin:$HOME/.volta/bin:/opt/homebrew/bin:/usr/local/bin:/usr/local/sbin:/Users/damianesteban/.volta/bin:$PATH"
 # Prevent sharp from trying to compile against Homebrew libvips during npm installs.
 export SHARP_IGNORE_GLOBAL_LIBVIPS=1
@@ -24,8 +29,6 @@ eval "$(/opt/homebrew/bin/brew shellenv)"
 [ -f "/Users/damianesteban/.ghcup/env" ] && . "/Users/damianesteban/.ghcup/env" # ghcup-env
 function gi() { curl -sLw "\n" https://www.toptal.com/developers/gitignore/api/$@ ;}
 [ -f "$HOME/.supabase-completions.zsh" ] && source "$HOME/.supabase-completions.zsh"
-
-. "$HOME/.atuin/bin/env"
 
 eval "$(atuin init zsh)"
 
@@ -46,8 +49,8 @@ export PATH="/opt/homebrew/opt/postgresql@16/bin:$PATH"
 # pnpm
 export PNPM_HOME="/Users/damianesteban/Library/pnpm"
 case ":$PATH:" in
-  *":$PNPM_HOME:"*) ;;
-  *) export PATH="$PNPM_HOME:$PATH" ;;
+  *":$PNPM_HOME/bin:"*) ;;
+  *) export PATH="$PNPM_HOME/bin:$PATH" ;;
 esac
 # pnpm end
 export PATH="/opt/homebrew/opt/postgresql@17/bin:$PATH"
@@ -55,83 +58,59 @@ export PATH="/opt/homebrew/opt/postgresql@17/bin:$PATH"
 [[ "$TERM_PROGRAM" == "kiro" ]] && . "$(kiro --locate-shell-integration-path zsh)"
 eval "$(rbenv init -)"
 
-
 # Claude Code Templates - Global Agents
 export PATH="/Users/damianesteban/.claude-code-templates/bin:$PATH"
 
 # Added by Antigravity
 export PATH="/Users/damianesteban/.antigravity/antigravity/bin:$PATH"
 
-# Added by Antigravity
-export PATH="/Users/damianesteban/.antigravity/antigravity/bin:$PATH"
+# Vite+ bin (https://viteplus.dev)
+. "$HOME/.vite-plus/env"
+
+export TF_VAR_slack_alert_auth_token="${TF_VAR_slack_alert_auth_token:-}"
+export PATH="/Users/damianesteban/.bun/bin:$PATH"
 
 
 
 
 
 
+export GITHUB_PAT="${GITHUB_PAT:-}"
+
+
+
+
+
+# OpenClaw Completion
+source "/Users/damianesteban/.openclaw/completions/openclaw.zsh"
 
 
 
 
 
 
+export TF_VAR_datadog_api_key="${TF_VAR_datadog_api_key:-}"
+export TF_VAR_datadog_app_key="${TF_VAR_datadog_app_key:-}"
 
 
 
 
 
 
+# Hermes Agent — ensure ~/.local/bin is on PATH
+export PATH="$HOME/.local/bin:$PATH"
+
+
+export GPG_TTY=$(tty)
+eval "$(direnv hook zsh)"
+
+
+# kimi-code
+export PATH="/Users/damianesteban/.kimi-code/bin:$PATH"
 
 
 
+# opencode
+export PATH=/Users/damianesteban/.opencode/bin:$PATH
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-# >>> opentmux >>>
-export OPENCODE_PORT=4096
-alias opencode='opentmux'
-# <<< opentmux <<<
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-# >>> opencode-agent-tmux >>>
-export OPENCODE_PORT=4096
-alias opencode='opencode-tmux'
-# <<< opencode-agent-tmux <<<
+eval "$(mise activate zsh)"
