@@ -1,0 +1,79 @@
+[default]
+login_session = arn:aws:sts::905418425410:assumed-role/AWSReservedSSO_AdministratorAccess_0a9fa22040821346/Damian_CTO
+region = us-east-1
+
+[sso-session eddi]
+sso_start_url = https://d-9067ed4a9f.awsapps.com/start
+sso_region = us-east-1
+sso_registration_scopes = sso:account:access
+
+[profile eddi-management-admin]
+sso_session = eddi
+sso_account_id = 905418425410
+sso_role_name = PlatformAdmin
+region = us-east-1
+
+[profile eddi-audit-admin]
+sso_session = eddi
+sso_account_id = 909672483987
+sso_role_name = PlatformAdmin
+region = us-east-1
+
+[profile eddi-tooling-admin]
+sso_session = eddi
+sso_account_id = 523287461227
+sso_role_name = PlatformAdmin
+region = us-east-1
+
+[profile eddi-dev-admin]
+sso_session = eddi
+sso_account_id = 257688634333
+sso_role_name = PlatformAdmin
+region = us-east-1
+
+[profile eddi-staging-admin]
+sso_session = eddi
+sso_account_id = 377131740637
+sso_role_name = PlatformAdmin
+region = us-east-1
+
+[profile eddi-prod-admin]
+sso_session = eddi
+sso_account_id = 934846852402
+sso_role_name = PlatformAdmin
+region = us-east-1
+
+
+[profile eddi-dev-investigate]
+sso_session = eddi
+sso_account_id = 257688634333
+sso_role_name = AgentInvestigate-dev
+region = us-east-1
+output = json
+
+[profile eddi-staging-investigate]
+sso_session = eddi
+sso_account_id = 377131740637
+sso_role_name = AgentInvestigate-staging
+region = us-east-1
+output = json
+
+[profile eddi-tooling-investigate]
+sso_session = eddi
+sso_account_id = 523287461227
+sso_role_name = AgentInvestigate-tooling
+region = us-east-1
+output = json
+
+[profile eddi-prod-investigate]
+sso_session = eddi
+sso_account_id = 934846852402
+sso_role_name = AgentInvestigate-prod
+region = us-east-1
+output = json
+
+[profile eddi-tooling-release-approver]
+sso_session = eddi
+sso_account_id = 523287461227
+sso_role_name = ReleaseApprover
+region = us-east-1

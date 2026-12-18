@@ -1,140 +1,109 @@
-# Dotfiles
+# Damian Esteban's Dotfiles
 
-Personal dotfiles managed with [chezmoi](https://www.chezmoi.io/). macOS (Apple Silicon).
+Managed with [chezmoi](https://www.chezmoi.io/) + [age](https://age-encryption.org/) encryption. macOS (Apple Silicon).
+
+## Quick Start (new Mac mini)
+
+```bash
+# 1. Copy the age decryption key from a trusted source FIRST
+mkdir -p ~/.config/chezmoi
+# Transfer key.txt securely (AirDrop, USB, etc.)
+cp /path/to/key.txt ~/.config/chezmoi/key.txt
+chmod 600 ~/.config/chezmoi/key.txt
+
+# 2. Install chezmoi + clone + apply (runs bootstrap automatically)
+sh -c "$(curl -fsLS get.chezmoi.io)" -- init --apply damianesteban
+```
 
 ## What's Included
 
-| File/Directory                    | Description                                         |
-| --------------------------------- | --------------------------------------------------- |
-| `Brewfile`                        | Homebrew packages, casks, fonts, VS Code extensions |
-| `dot_zshrc`                       | Zsh configuration (starship, zplug, aliases, PATH)  |
-| `dot_zshenv`                      | Zsh environment (Cargo)                             |
-| `dot_gitconfig`                   | Git configuration (diff-so-fancy, auto push remote) |
-| `dot_config/starship.toml`        | Starship prompt theme (Gruvbox Dark)                |
-| `dot_config/nvim/`                | Neovim configuration (Lazy.nvim)                    |
-| `dot_config/gh/`                  | GitHub CLI configuration                            |
-| `dot_config/raycast/`             | Raycast extensions and settings                     |
-| `dot_config/tmux/`                | tmux configuration (oh-my-tmux local overrides)     |
-| `damianesteban.code-profile`      | VS Code Insiders profile (export)                   |
-| `cursor/`                         | Cursor editor settings and extensions               |
-| `scripts/executable_bootstrap.sh` | New machine bootstrap script                        |
+### Shell & Terminal
+| File | Description |
+|------|-------------|
+| `dot_zshrc.tmpl` | Zsh config (zplug, starship, zsh-vi-mode, atuin, direnv, mise) — secrets sourced from `~/.secrets.env` |
+| `dot_zprofile` | Homebrew, OrbStack, Volta, Hermes PATH |
+| `dot_zshenv` | Cargo, Volta |
+| `dot_bashrc` / `dot_bash_profile` | Bash fallback config |
+| `dot_config/starship.toml` | Gruvbox Dark prompt theme |
+| `dot_config/tmux/` | oh-my-tmux config + local overrides |
+| `dot_config/atuin/` | Shell history sync config |
 
-## Bootstrap a New Machine
+### Development
+| File | Description |
+|------|-------------|
+| `dot_gitconfig` | GPG signing, diff-so-fancy, gh credential helper |
+| `dot_tool-versions` | Node 26.13, pnpm 10.17 |
+| `dot_npmrc.tmpl` | TipTap Pro registry (templated, token from secrets) |
+| `dot_config/mise/` | Node + Terraform versions |
+| `dot_config/nvim/` | LazyVim Neovim config |
+| `dot_config/zed/` | Zed editor settings |
+| `dot_config/gh/` | GitHub CLI config |
+| `dot_aws/` | AWS SSO profiles (management, tooling, dev, staging, prod) |
 
-```bash
-# 1. Clone the dotfiles repo
-git clone https://github.com/damianesteban/dotfiles.git ~/.dotfiles
+### Encrypted Credentials (age)
+| File | Contains |
+|------|----------|
+| `encrypted_private_dot_secrets.env.age` | TF_VAR_*, GITHUB_PAT, TIPTAP_PRO_TOKEN |
+| `dot_ssh/encrypted_private_id_ed25519.age` | SSH private key |
+| `private_dot_gnupg/encrypted_private_key.asc.age` | GPG signing key (3F51165EF242D4B2) |
+| `private_dot_hermes/encrypted_private_dot_env.age` | Hermes agent API keys (OPENAI_API_KEY, etc.) |
+| `dot_config/neonctl/encrypted_*.age` | Neon database OAuth tokens |
+| `dot_docker/encrypted_*.age` | Docker registry auth |
 
-# 2. Run the bootstrap script
-~/.dotfiles/scripts/executable_bootstrap.sh
-```
+### Other
+| File | Description |
+|------|-------------|
+| `Brewfile` | 442 Homebrew packages/casks |
+| `damianesteban.code-profile` | VS Code Insiders profile export |
+| `cursor/` | Cursor editor settings and extensions |
 
-The bootstrap script will:
+## Security
 
-1. Install Xcode Command Line Tools
-2. Install Homebrew
-3. Install all packages from the Brewfile
-4. Set up chezmoi and apply dotfiles
-5. Set zsh as default shell
-6. Install zplug, Rust, and atuin
-7. Install Cursor extensions
-8. Install oh-my-tmux
+- All secrets stored as **age-encrypted** files (`.age` suffix)
+- The age identity key (`~/.config/chezmoi/key.txt`) is **NOT** in this repo
+- Transfer it via AirDrop, USB drive, or another secure channel to new machines
+- `.zshrc` sources `~/.secrets.env` for Terraform/GitHub/Datadog env vars
+- `.npmrc` uses chezmoi template for TipTap token
+- GPG key (3F51165EF242D4B2) is exported encrypted for git commit signing
 
-After bootstrap, open a new terminal and run `zplug install`.
+## Post-Bootstrap Manual Steps
+
+1. `gh auth login` — GitHub CLI auth
+2. `aws sso login --sso-session eddi` — AWS SSO
+3. `atuin login` — Shell history sync
+4. `gpg --edit-key 3F51165EF242D4B2` → `trust` → `5` — Set ultimate trust
+5. Install Tailscale from App Store
+6. Install SuperPlane
+
+## Agent Runner Notes
+
+This setup is designed for a **SuperPlane coding agent runner** Mac mini:
+- Hermes Agent installed via bootstrap (`~/.local/bin/hermes`)
+- OPENAI_API_KEY in encrypted Hermes `.env`
+- AWS profiles use SSO (`aws sso login` once per session)
+- GPG signing enabled for all git commits
+- Node 26.13 + pnpm via mise/Volta
 
 ## Keeping It Up to Date
 
-### Update the Brewfile
-
 ```bash
-# Dump current Homebrew state to the dotfiles Brewfile
-brew bundle dump --file=~/.dotfiles/Brewfile --force
-```
-
-### Update shell configs
-
-```bash
-# Copy live configs into dotfiles (chezmoi source names)
-cp ~/.zshrc ~/.dotfiles/dot_zshrc
-cp ~/.zshenv ~/.dotfiles/dot_zshenv
-cp ~/.gitconfig ~/.dotfiles/dot_gitconfig
-```
-
-### Update Cursor settings
-
-```bash
-# Copy Cursor profile settings
-cp ~/Library/Application\ Support/Cursor/User/profiles/-4259e43e/settings.json \
-   ~/.dotfiles/cursor/profile-settings.json
-
-# Export Cursor extensions list
-jq -r '.[].identifier.id' \
-  ~/Library/Application\ Support/Cursor/User/profiles/-4259e43e/extensions.json \
-  | sort > ~/.dotfiles/cursor/profile-extensions.txt
-
-# Copy Cursor default settings (non-profile)
-cp ~/Library/Application\ Support/Cursor/User/settings.json \
-   ~/.dotfiles/cursor/default-settings.json
-```
-
-### Update VS Code Insiders profile
-
-Export from VS Code: **Profiles > Export Profile** and save to `~/.dotfiles/damianesteban.code-profile`.
-
-### Update starship / nvim / other configs
-
-```bash
-cp ~/.config/starship.toml ~/.dotfiles/dot_config/starship.toml
-cp ~/.config/tmux/tmux.conf.local ~/.dotfiles/dot_config/tmux/tmux.conf.local
-# nvim is a git submodule -- update in place or copy
-```
-
-### Apply dotfiles with chezmoi
-
-```bash
-# Preview what chezmoi would change
-chezmoi diff
-
-# Apply changes from dotfiles to home directory
-chezmoi apply -v
-
-# Or go the other direction -- pull live changes into source
+# Sync live configs back into chezmoi source
 chezmoi re-add
-```
 
-### Commit and push
-
-```bash
-cd ~/.dotfiles
-git add -A
-git commit -m "update dotfiles"
-git push
-```
-
-### Quick one-liner to sync everything
-
-```bash
-cd ~/.dotfiles && \
-  brew bundle dump --file=Brewfile --force && \
-  cp ~/.zshrc dot_zshrc && \
-  cp ~/.zshenv dot_zshenv && \
-  cp ~/.gitconfig dot_gitconfig && \
-  cp ~/.config/starship.toml dot_config/starship.toml && \
-  cp ~/.config/tmux/tmux.conf.local dot_config/tmux/tmux.conf.local && \
-  cp ~/Library/Application\ Support/Cursor/User/profiles/-4259e43e/settings.json cursor/profile-settings.json && \
-  jq -r '.[].identifier.id' ~/Library/Application\ Support/Cursor/User/profiles/-4259e43e/extensions.json | sort > cursor/profile-extensions.txt && \
-  cp ~/Library/Application\ Support/Cursor/User/settings.json cursor/default-settings.json && \
-  git add -A && git commit -m "sync dotfiles $(date +%Y-%m-%d)" && git push
+# Or manually update and push
+cd ~/.local/share/chezmoi
+brew bundle dump --file=Brewfile --force
+git add -A && git commit -m "sync dotfiles $(date +%Y-%m-%d)" && git push
 ```
 
 ## Tools & Stack
 
 - **Shell**: zsh + starship + zplug + atuin (shell history sync)
-- **Editor**: Cursor (primary), VS Code Insiders, Neovim, Zed
+- **Editor**: Cursor, VS Code Insiders, Neovim (LazyVim), Zed
 - **Terminal**: Warp + tmux (oh-my-tmux)
-- **Git**: diff-so-fancy, GitLens, gh CLI
-- **Languages**: TypeScript/Node (pnpm, bun, deno), Rust, Go, Python (pyenv, pipx), Ruby (rbenv), Haskell (ghcup)
-- **Databases**: PostgreSQL 16/17, Redis, Supabase, DuckDB, SQLite, Turso
-- **Containers**: OrbStack (Docker), Skaffold
-- **AI**: Ollama, OpenAI Whisper, OpenCode, Claude Code
+- **Git**: diff-so-fancy, gh CLI, GPG signed commits
+- **Languages**: TypeScript/Node (pnpm, bun, deno), Rust, Go, Python, Ruby (rbenv), Haskell (ghcup)
+- **Databases**: PostgreSQL 16/17, Redis, Supabase, DuckDB, SQLite
+- **Containers**: OrbStack (Docker)
+- **AI**: Hermes Agent, OpenAI, Claude Code, Ollama
 - **macOS**: Raycast, Keyboard Maestro, Bartender, Setapp, Karabiner-Elements
