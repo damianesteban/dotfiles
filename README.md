@@ -84,12 +84,13 @@ sh -c "$(curl -fsLS get.chezmoi.io)" -- init --apply damianesteban
 ## Agent Runner Notes
 
 This setup is designed for a **SuperPlane coding agent runner** Mac mini:
-- Hermes Agent installed via bootstrap (`~/.local/bin/hermes`)
+- **Coding agents**: Hermes, Tern, OMP, OpenCode, Claude Code, Codex
+- **Containers**: Docker Desktop + Lima (SuperPlane runs in a Lima Ubuntu VM)
+- **Networking**: Tailscale (installed from Mac App Store via `mas`)
 - OPENAI_API_KEY in encrypted Hermes `.env`
 - AWS profiles use SSO (`aws sso login` once per session)
 - GPG signing enabled for all git commits
 - Node 26.13 + pnpm via mise/Volta
-- SuperPlane runs in an OrbStack Linux VM (`orb shell superplane`)
 
 ## Keeping It Up to Date
 
@@ -111,6 +112,6 @@ git add -A && git commit -m "sync dotfiles $(date +%Y-%m-%d)" && git push
 - **Git**: diff-so-fancy, gh CLI, GPG signed commits
 - **Languages**: TypeScript/Node (pnpm, bun, deno), Rust, Go, Python, Ruby (rbenv), Haskell (ghcup)
 - **Databases**: PostgreSQL 16/17, Redis, Supabase, DuckDB, SQLite
-- **Containers**: OrbStack (Docker)
-- **AI**: Hermes Agent, OpenAI, Claude Code, Ollama
-- **macOS**: Raycast, Keyboard Maestro, Bartender, Setapp, Karabiner-Elements
+- **Containers**: Docker Desktop, Lima
+- **AI/Agents**: Hermes, Tern, OMP, OpenCode, Claude Code, Codex, Ollama
+- **macOS**: Raycast, Keyboard Maestro, Bartender, Setapp, Karabiner-Elements, Tailscale

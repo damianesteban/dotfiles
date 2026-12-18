@@ -33,6 +33,7 @@ need()  { command -v "$1" &>/dev/null; }
 
 DOTFILES_REPO="damianesteban"
 SUPERPLANE_VERSION="v1.1.1"
+TAILSCALE_MAS_ID="1475387142"
 
 # =============================================================================
 step "Pre-flight checks"
@@ -51,7 +52,7 @@ chmod 600 "$HOME/.config/chezmoi/key.txt"
 ok "Age key found"
 
 # =============================================================================
-step "1/9 — Xcode Command Line Tools"
+step "1/11 — Xcode Command Line Tools"
 # =============================================================================
 
 if xcode-select -p &>/dev/null; then
@@ -67,7 +68,7 @@ else
 fi
 
 # =============================================================================
-step "2/9 — Homebrew"
+step "2/11 — Homebrew"
 # =============================================================================
 
 if need brew; then
@@ -80,11 +81,11 @@ eval "$(/opt/homebrew/bin/brew shellenv)"
 ok "Homebrew ready ($(brew --version | head -1))"
 
 # --- Install essentials before chezmoi apply ---
-info "Installing age, chezmoi, git, gh..."
-brew install age chezmoi git gh 2>/dev/null || true
+info "Installing age, chezmoi, git, gh, mas..."
+brew install age chezmoi git gh mas 2>/dev/null || true
 
 # =============================================================================
-step "3/9 — Chezmoi: apply dotfiles + encrypted credentials"
+step "3/11 — Chezmoi: apply dotfiles + encrypted credentials"
 # =============================================================================
 
 if [[ -d "$HOME/.local/share/chezmoi" ]]; then
@@ -105,7 +106,7 @@ ok "Dotfiles applied — shell configs, SSH key, GPG key, secrets in place"
 [[ -f "$HOME/.hermes/.env" ]]     && ok "Hermes env decrypted" || warn "Hermes env missing"
 
 # =============================================================================
-step "4/9 — Brewfile (full package set)"
+step "4/11 — Brewfile (full package set)"
 # =============================================================================
 
 BREWFILE="$HOME/.local/share/chezmoi/Brewfile"
@@ -118,7 +119,7 @@ else
 fi
 
 # =============================================================================
-step "5/9 — Development toolchain"
+step "5/11 — Development toolchain"
 # =============================================================================
 
 # --- GPG ---
@@ -163,6 +164,13 @@ else
     ok "Volta present"
 fi
 
+# --- Bun ---
+if ! need bun; then
+    info "Installing Bun..."
+    curl -fsSL https://bun.sh/install | bash || true
+fi
+ok "Bun ready"
+
 # --- Rust ---
 if [[ ! -d "$HOME/.cargo" ]]; then
     info "Installing Rust..."
@@ -183,69 +191,151 @@ done
 ok "Shell tools ready (bat, lsd, starship, atuin, direnv, etc.)"
 
 # =============================================================================
-step "6/9 — OrbStack (Docker)"
+step "6/11 — Docker Desktop + Lima"
 # =============================================================================
 
-if [[ -d "/Applications/OrbStack.app" ]]; then
-    ok "OrbStack already installed"
+# --- Docker Desktop ---
+if [[ -d "/Applications/Docker.app" ]]; then
+    ok "Docker Desktop already installed"
 else
-    info "Installing OrbStack..."
-    brew install --cask orbstack 2>/dev/null || true
-    if [[ -d "/Applications/OrbStack.app" ]]; then
-        ok "OrbStack installed — open it to complete Docker setup"
+    info "Installing Docker Desktop..."
+    brew install --cask docker 2>/dev/null || true
+    if [[ -d "/Applications/Docker.app" ]]; then
+        ok "Docker Desktop installed — open it to complete setup"
     else
-        warn "OrbStack install failed — install manually from orbstack.dev"
+        warn "Docker Desktop install failed — download from docker.com/products/docker-desktop"
     fi
 fi
 
-# Make sure docker CLI is available (OrbStack provides it)
 if need docker; then
     ok "Docker CLI available"
 else
-    warn "Docker CLI not found — open OrbStack.app first, then re-run"
+    warn "Docker CLI not found — open Docker Desktop first, then re-run"
 fi
 
-# =============================================================================
-step "7/9 — Hermes Agent"
-# =============================================================================
-
-if need hermes; then
-    ok "Hermes already installed ($(hermes --version 2>/dev/null || echo 'unknown version'))"
+# --- Lima ---
+if need limactl; then
+    ok "Lima already installed ($(limactl --version 2>/dev/null || echo 'unknown'))"
 else
-    info "Installing Hermes Agent..."
-    curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash || true
-    if [[ -f "$HOME/.local/bin/hermes" ]]; then
-        ok "Hermes installed"
+    info "Installing Lima..."
+    brew install lima 2>/dev/null || true
+    if need limactl; then
+        ok "Lima installed"
     else
-        warn "Hermes install failed — install manually"
+        warn "Lima install failed"
     fi
 fi
 
 # =============================================================================
-step "8/9 — SuperPlane"
+step "7/11 — Tailscale"
+# =============================================================================
+
+if [[ -d "/Applications/Tailscale.app" ]]; then
+    ok "Tailscale already installed"
+else
+    info "Installing Tailscale from Mac App Store..."
+    mas install "$TAILSCALE_MAS_ID" 2>/dev/null || true
+    if [[ -d "/Applications/Tailscale.app" ]]; then
+        ok "Tailscale installed — open it to sign in"
+    else
+        warn "Tailscale install failed — install from App Store (search 'Tailscale')"
+    fi
+fi
+
+# =============================================================================
+step "8/11 — Coding agents"
+# =============================================================================
+
+# --- Hermes Agent ---
+if need hermes; then
+    ok "Hermes already installed ($(hermes --version 2>/dev/null || echo 'unknown'))"
+else
+    info "Installing Hermes Agent..."
+    curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash || true
+    [[ -f "$HOME/.local/bin/hermes" ]] && ok "Hermes installed" || warn "Hermes install failed"
+fi
+
+# --- Tern ---
+if need tern; then
+    ok "Tern already installed"
+else
+    info "Installing Tern..."
+    curl -fsSL https://tern.sh/install | bash || true
+    [[ -f "$HOME/.local/bin/tern" ]] && ok "Tern installed" || warn "Tern install failed — visit https://tern.sh"
+fi
+
+# --- OMP (Oh My Pi) ---
+if need omp; then
+    ok "OMP already installed ($(omp --version 2>/dev/null | head -1 || echo 'unknown'))"
+else
+    info "Installing OMP..."
+    # OMP is a bun package
+    if need bun; then
+        bun install -g @anthropic-ai/omp 2>/dev/null || \
+        bun install -g omp 2>/dev/null || true
+    fi
+    # Fallback: direct install if bun method fails
+    if ! need omp; then
+        curl -fsSL https://omp.sh/install | bash 2>/dev/null || true
+    fi
+    need omp && ok "OMP installed" || warn "OMP install failed — visit https://omp.sh"
+fi
+
+# --- OpenCode ---
+if need opencode; then
+    ok "OpenCode already installed"
+else
+    info "Installing OpenCode..."
+    curl -fsSL https://opencode.ai/install | bash || true
+    [[ -f "$HOME/.opencode/bin/opencode" ]] && ok "OpenCode installed" || warn "OpenCode install failed — visit https://opencode.ai"
+fi
+
+# --- Claude Code ---
+if need claude; then
+    ok "Claude Code already installed ($(claude --version 2>/dev/null || echo 'unknown'))"
+else
+    info "Installing Claude Code..."
+    curl -fsSL https://claude.ai/install.sh | bash || true
+    [[ -f "$HOME/.local/bin/claude" ]] && ok "Claude Code installed" || warn "Claude Code install failed"
+fi
+
+# --- Codex (OpenAI) ---
+if need codex; then
+    ok "Codex already installed"
+else
+    info "Installing Codex..."
+    brew install codex 2>/dev/null || true
+    need codex && ok "Codex installed" || warn "Codex install failed — brew install codex"
+fi
+
+# =============================================================================
+step "9/11 — SuperPlane"
 # =============================================================================
 
 info "SuperPlane requires a Linux VM with Docker Compose."
-info "Setting up an OrbStack Linux machine for SuperPlane..."
+info "Setting up a Lima VM for SuperPlane..."
 
-if need docker && docker info &>/dev/null 2>&1; then
-    # Create an OrbStack Linux VM for SuperPlane if not exists
-    if command -v orb &>/dev/null; then
-        if orb list 2>/dev/null | grep -q superplane; then
-            ok "OrbStack 'superplane' machine already exists"
-        else
-            info "Creating OrbStack Ubuntu machine 'superplane'..."
-            orb create ubuntu superplane 2>/dev/null || true
-            ok "Created 'superplane' Linux machine"
-        fi
+if need limactl; then
+    if limactl list 2>/dev/null | grep -q superplane; then
+        ok "Lima 'superplane' VM already exists"
+    else
+        info "Creating Lima Ubuntu VM 'superplane'..."
+        limactl create --name=superplane --vm-type=vz --mount-type=virtiofs \
+            --cpus=4 --memory=8 --disk=60 \
+            template://ubuntu 2>/dev/null || true
+        limactl start superplane 2>/dev/null || true
+        ok "Created 'superplane' Lima VM"
+    fi
 
-        info "Installing SuperPlane ${SUPERPLANE_VERSION} inside the Linux VM..."
-        orb run -m superplane bash -c "
+    if limactl list 2>/dev/null | grep superplane | grep -q Running; then
+        info "Installing SuperPlane ${SUPERPLANE_VERSION} inside the Lima VM..."
+        limactl shell superplane bash -c "
             set -e
             # Install Docker if needed
             if ! command -v docker &>/dev/null; then
                 curl -fsSL https://get.docker.com | sh
                 sudo usermod -aG docker \$USER
+                echo 'Docker installed — you may need to log out and back in for group membership'
             fi
 
             # Download SuperPlane
@@ -259,24 +349,32 @@ if need docker && docker info &>/dev/null 2>&1; then
             else
                 echo 'SuperPlane directory already exists'
             fi
-        " 2>/dev/null && ok "SuperPlane downloaded in OrbStack VM" \
+        " 2>/dev/null && ok "SuperPlane downloaded in Lima VM" \
                        || warn "SuperPlane download failed — set up manually"
 
         echo ""
         info "To finish SuperPlane setup, run:"
-        echo "  orb shell superplane"
+        echo "  limactl shell superplane"
         echo "  cd ~/superplane && ./install.sh"
         echo ""
-        info "Then open https://superplane.local/setup to create the owner account."
+        info "Then open the SuperPlane URL shown by the installer to create the owner account."
     else
-        warn "OrbStack CLI (orb) not found — open OrbStack.app first"
+        warn "Lima VM 'superplane' not running — start with: limactl start superplane"
     fi
 else
-    warn "Docker not running — open OrbStack.app, then re-run this script"
+    warn "Lima not installed — install with: brew install lima"
 fi
 
 # =============================================================================
-step "9/9 — Final checks & manual steps"
+step "10/11 — Verify PATH"
+# =============================================================================
+
+# Ensure ~/.local/bin and tool dirs are on PATH for this session
+export PATH="$HOME/.local/bin:$HOME/.opencode/bin:$HOME/.bun/bin:$HOME/.volta/bin:$HOME/.cargo/bin:/opt/homebrew/bin:$PATH"
+ok "PATH updated for verification"
+
+# =============================================================================
+step "11/11 — Final checks"
 # =============================================================================
 
 echo ""
@@ -294,7 +392,8 @@ gh auth status &>/dev/null 2>&1                 && ok "GitHub CLI authenticated"
 echo ""
 printf "${BOLD}Tool status:${NC}\n"
 for cmd in brew git gh chezmoi age gpg node pnpm rustc go mise atuin \
-           starship bat lsd diff-so-fancy direnv docker hermes; do
+           starship bat lsd diff-so-fancy direnv docker limactl bun \
+           hermes tern omp opencode claude codex; do
     if need "$cmd"; then
         ok "$cmd"
     else
@@ -309,9 +408,10 @@ echo "  1. gh auth login                       # GitHub CLI authentication"
 echo "  2. aws sso login --sso-session eddi    # AWS SSO (if using Eddi infra)"
 echo "  3. atuin login                         # Shell history sync"
 echo "  4. gpg --edit-key 3F51165EF242D4B2     # Set ultimate trust (trust → 5)"
-echo "  5. Open OrbStack.app                   # Complete Docker setup"
-echo "  6. orb shell superplane                # Finish SuperPlane install:"
+echo "  5. Open Docker Desktop                 # Complete Docker setup"
+echo "  6. Open Tailscale                      # Sign in to your tailnet"
+echo "  7. limactl shell superplane            # Finish SuperPlane install:"
 echo "     cd ~/superplane && ./install.sh"
-echo "  7. Open a new terminal                 # Pick up the new shell config"
+echo "  8. Open a new terminal                 # Pick up the new shell config"
 echo ""
 printf "${GREEN}${BOLD}✅ Bootstrap complete!${NC}\n"
