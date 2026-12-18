@@ -11,7 +11,13 @@ mkdir -p ~/.config/chezmoi
 cp /path/to/key.txt ~/.config/chezmoi/key.txt
 chmod 600 ~/.config/chezmoi/key.txt
 
-# 2. Install chezmoi + clone + apply (runs bootstrap automatically)
+# 2. Run the bootstrap script (installs everything + SuperPlane)
+curl -fsSL https://raw.githubusercontent.com/damianesteban/dotfiles/main/scripts/bootstrap.sh | bash
+```
+
+Or step by step:
+```bash
+# Just dotfiles (no SuperPlane)
 sh -c "$(curl -fsLS get.chezmoi.io)" -- init --apply damianesteban
 ```
 
@@ -83,6 +89,7 @@ This setup is designed for a **SuperPlane coding agent runner** Mac mini:
 - AWS profiles use SSO (`aws sso login` once per session)
 - GPG signing enabled for all git commits
 - Node 26.13 + pnpm via mise/Volta
+- SuperPlane runs in an OrbStack Linux VM (`orb shell superplane`)
 
 ## Keeping It Up to Date
 
