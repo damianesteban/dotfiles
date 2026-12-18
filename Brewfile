@@ -33,6 +33,8 @@ brew "act"
 brew "shellcheck"
 # Static checker for GitHub Actions workflow files
 brew "actionlint"
+# Simple, modern, secure file encryption
+brew "age"
 # Extendable version manager with support for Ruby, Node.js, Erlang & more
 brew "asdf"
 # Code searching, linting, rewriting
@@ -131,6 +133,8 @@ brew "llvm@21"
 brew "lsd"
 # Utility for directing compilation
 brew "make"
+# Mac App Store command-line interface
+brew "mas"
 # Like sed, awk, cut, join & sort for name-indexed data such as CSV
 brew "miller"
 # Polyglot runtime manager (asdf rust clone)
@@ -438,5 +442,22 @@ cask "warp"
 cask "xdevplatform/tap/xurl"
 # Multiplayer code editor
 cask "zed"
+mas "Bear", id: 1091189122
+mas "Craft", id: 1487937127
+mas "Drafts", id: 1435957248
+mas "Haskell", id: 841285201
+mas "iMovie", id: 408981434
+mas "NotePlan", id: 1505432629
+mas "Numbers", id: 409203825
+mas "OmniFocus", id: 1542143627
+mas "Pages", id: 409201541
+mas "PopGIS", id: 6742387105
+mas "Smart Card Utility", id: 1444710309
+mas "Swift Playground", id: 1496833156
+mas "Tailscale", id: 1475387142
+mas "Things", id: 904280696
+mas "Xcode", id: 497799835
 go "golang.org/x/tools/gopls"
 go "honnef.co/go/tools/cmd/staticcheck"
+brew "lima"
+cask "docker"
