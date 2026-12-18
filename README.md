@@ -92,6 +92,14 @@ This setup is designed for a **SuperPlane coding agent runner** Mac mini:
 - GPG signing enabled for all git commits
 - Node 26.13 + pnpm via mise/Volta
 
+### SuperPlane Deployment
+
+See [`docs/superplane-mac-mini.md`](docs/superplane-mac-mini.md) for the full guide:
+- VM sizing by Mac mini RAM (16 GB → 1 runner, 32 GB → 2, 64 GB → 3)
+- Launchd agent for auto-starting the VM after Mac reboot
+- Hostname setup, HTTPS with Caddy, Cloudflare Tunnel for CGNAT
+- K3s alternative (ServiceLB + Traefik + cert-manager) if Kubernetes is a goal
+
 ## Keeping It Up to Date
 
 ```bash

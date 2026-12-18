@@ -309,33 +309,87 @@ else
 fi
 
 # =============================================================================
-step "9/11 — SuperPlane"
+step "9/11 — SuperPlane (Lima VM + Docker Compose)"
 # =============================================================================
 
+# SuperPlane runs its official Docker Compose install inside a dedicated
+# Ubuntu arm64 VM. See docs/superplane-mac-mini.md for the full guide
+# (networking, HTTPS, Cloudflare Tunnel, K3s alternative).
+#
+# Resource budget: 2 vCPU + 8 GB RAM + 30 GB disk per concurrent runner,
+# plus core services. On a 16 GB Mac mini, cap at 1 runner.
+
 info "SuperPlane requires a Linux VM with Docker Compose."
-info "Setting up a Lima VM for SuperPlane..."
+info "Setting up a Lima Ubuntu VM for SuperPlane..."
+
+# Detect available RAM to size the VM appropriately
+TOTAL_RAM_GB=$(( $(sysctl -n hw.memsize) / 1073741824 ))
+if (( TOTAL_RAM_GB >= 64 )); then
+    VM_CPUS=8; VM_MEM=32; VM_DISK=120; RUNNER_MAX=3; RUNNER_WARM=1
+elif (( TOTAL_RAM_GB >= 32 )); then
+    VM_CPUS=6; VM_MEM=16; VM_DISK=80;  RUNNER_MAX=2; RUNNER_WARM=1
+else
+    # 16 GB Mac mini — one runner only
+    VM_CPUS=4; VM_MEM=8;  VM_DISK=60;  RUNNER_MAX=1; RUNNER_WARM=1
+fi
+info "Detected ${TOTAL_RAM_GB} GB RAM → VM sized at ${VM_CPUS} CPU / ${VM_MEM} GB / ${VM_DISK} GB disk (max ${RUNNER_MAX} runner(s))"
 
 if need limactl; then
     if limactl list 2>/dev/null | grep -q superplane; then
         ok "Lima 'superplane' VM already exists"
     else
-        info "Creating Lima Ubuntu VM 'superplane'..."
+        info "Creating Lima Ubuntu VM 'superplane' (arm64, vz, virtiofs)..."
         limactl create --name=superplane --vm-type=vz --mount-type=virtiofs \
-            --cpus=4 --memory=8 --disk=60 \
+            --cpus="$VM_CPUS" --memory="$VM_MEM" --disk="$VM_DISK" \
             template://ubuntu 2>/dev/null || true
         limactl start superplane 2>/dev/null || true
         ok "Created 'superplane' Lima VM"
+    fi
+
+    # --- Auto-start the VM after Mac reboot ---
+    LAUNCHD_PLIST="$HOME/Library/LaunchAgents/com.lima.superplane.plist"
+    if [[ ! -f "$LAUNCHD_PLIST" ]]; then
+        info "Installing launchd agent to auto-start VM on boot..."
+        mkdir -p "$HOME/Library/LaunchAgents"
+        cat > "$LAUNCHD_PLIST" << 'LAUNCHD_EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+  "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.lima.superplane</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/opt/homebrew/bin/limactl</string>
+        <string>start</string>
+        <string>superplane</string>
+    </array>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>StandardOutPath</key>
+    <string>/tmp/lima-superplane.log</string>
+    <key>StandardErrorPath</key>
+    <string>/tmp/lima-superplane.log</string>
+</dict>
+</plist>
+LAUNCHD_EOF
+        launchctl load "$LAUNCHD_PLIST" 2>/dev/null || true
+        ok "Lima VM will auto-start on boot"
+    else
+        ok "Launchd agent already installed"
     fi
 
     if limactl list 2>/dev/null | grep superplane | grep -q Running; then
         info "Installing SuperPlane ${SUPERPLANE_VERSION} inside the Lima VM..."
         limactl shell superplane bash -c "
             set -e
+
             # Install Docker if needed
             if ! command -v docker &>/dev/null; then
                 curl -fsSL https://get.docker.com | sh
                 sudo usermod -aG docker \$USER
-                echo 'Docker installed — you may need to log out and back in for group membership'
+                echo 'Docker installed — log out and back in if docker commands fail'
             fi
 
             # Download SuperPlane
@@ -353,11 +407,21 @@ if need limactl; then
                        || warn "SuperPlane download failed — set up manually"
 
         echo ""
-        info "To finish SuperPlane setup, run:"
-        echo "  limactl shell superplane"
-        echo "  cd ~/superplane && ./install.sh"
+        info "To finish SuperPlane setup:"
         echo ""
-        info "Then open the SuperPlane URL shown by the installer to create the owner account."
+        echo "  limactl shell superplane"
+        echo "  cd ~/superplane"
+        echo ""
+        echo "  # Cap runners for your hardware (${TOTAL_RAM_GB} GB → max ${RUNNER_MAX}):"
+        echo "  SUPERPLANE_RUNNER_MAX_CAPACITY=${RUNNER_MAX} \\"
+        echo "  SUPERPLANE_RUNNER_WARM_CAPACITY=${RUNNER_WARM} \\"
+        echo "  ./install.sh"
+        echo ""
+        echo "  # Enter your hostname when prompted (without https://)"
+        echo "  # Then open https://<hostname>/setup to create the owner account"
+        echo ""
+        info "If behind CGNAT / no port forwarding → use a Cloudflare Tunnel."
+        info "Full guide: ~/.local/share/chezmoi/docs/superplane-mac-mini.md"
     else
         warn "Lima VM 'superplane' not running — start with: limactl start superplane"
     fi
@@ -411,7 +475,9 @@ echo "  4. gpg --edit-key 3F51165EF242D4B2     # Set ultimate trust (trust → 5
 echo "  5. Open Docker Desktop                 # Complete Docker setup"
 echo "  6. Open Tailscale                      # Sign in to your tailnet"
 echo "  7. limactl shell superplane            # Finish SuperPlane install:"
-echo "     cd ~/superplane && ./install.sh"
-echo "  8. Open a new terminal                 # Pick up the new shell config"
+echo "     cd ~/superplane"
+echo "     SUPERPLANE_RUNNER_MAX_CAPACITY=1 ./install.sh"
+echo "  8. See docs/superplane-mac-mini.md     # Networking, HTTPS, Cloudflare Tunnel"
+echo "  9. Open a new terminal                 # Pick up the new shell config"
 echo ""
 printf "${GREEN}${BOLD}✅ Bootstrap complete!${NC}\n"
