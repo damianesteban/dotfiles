@@ -264,15 +264,162 @@ Same Compose project isolation, port parameterization, SSH forwarding and cleanu
 
 ## 9. SuperPlane installation with Cloudflare Tunnel (SuperPlane Guest)
 
-Identical procedure to the 32 GB runbook. Same v1.1.1 release, config-only mode, Caddy loopback patch, cloudflared tunnel, Access policy, owner setup.
+### 9.1 Why the custom origin is necessary
 
-### 9.1–9.6
+The official SuperPlane single-VM install uses Caddy to obtain public HTTPS certificates. A tunnel instead terminates public TLS at Cloudflare, and its connector reaches a local origin. The exact v1.1.1 release supports `SUPERPLANE_CONFIG_ONLY=yes`; we'll generate its secure environment, keep `BASE_URL` and `WEBHOOKS_BASE_URL` at the public HTTPS URL, switch the bundled Caddy to a loopback-only HTTP origin, then start the Compose stack. Caddy explicitly passes `X-Forwarded-Proto: https`; the inspected app source uses this forwarded header for secure-request detection and its HTTP-to-HTTPS redirect. The cloudflared-to-Cloudflare connection is encrypted. Local connector-to-Caddy HTTP never needs to leave the guest. This avoids certificate validation bypasses, public ports and redirect loops.
 
-Follow sections 9.1 through 9.6 of the 32 GB runbook exactly. The only difference is the SuperPlane VM has 8 GiB instead of 10 GiB.
+**Scope:** this is a deliberate, release-specific customization, not the vendor's default public IP setup. Do not use a loopback HTTP origin if cloudflared runs on a different host. Do not expose port 8080 to the LAN, tailnet, macOS or Internet. If you need end-to-end origin TLS, configure a trusted origin certificate and correct SNI/CA trust, not `noTLSVerify`. For the official direct-IP architecture see https://docs.superplane.com/self-hosting/single-vm/.
 
-**24 GB–specific notes:**
+### 9.2 Download and generate configuration
 
-- Keep `SUPERPLANE_RUNNER_MAX_CAPACITY=1` and `SUPERPLANE_RUNNER_WARM_CAPACITY=0`. Do not increase max capacity. With 8 GiB, the core stack (app + Postgres + RabbitMQ + Caddy + Fleet Manager) consumes ~2–3 GiB at rest; the runner needs the remainder.
+SSH from the MacBook into `eddi-superplane` (or Lima shell on the Mini). Do not run the following in a coding VM. Ensure Docker and Compose are installed. Choose a domain you control; this string must match the Cloudflare route exactly.
+
+```bash
+umask 077
+mkdir -p ~/services
+cd ~/services
+VERSION=v1.1.1
+curl -fsSL -o superplane-single-host.tar.gz \
+  "https://github.com/superplanehq/superplane/releases/download/${VERSION}/superplane-single-host.tar.gz"
+tar -tzf superplane-single-host.tar.gz
+tar -xzf superplane-single-host.tar.gz
+cd superplane
+chmod 700 .
+
+# Inspect these files; do not run a newer version without rechecking the patch.
+cat Caddyfile
+grep -nE 'SUPERPLANE_CONFIG_ONLY|write_caddyfile|REQUESTED_RUNNER' install.sh
+```
+
+The inspected v1.1.1 Compose stack is named `superplane` and has `app`, `caddy`, `db`, `rabbitmq`, `fleet-manager`, and one-shot `prepare-volumes` services. Generate secrets and the fleet config without starting anything:
+
+```bash
+SUPERPLANE_DOMAIN=superplane.example.com \
+SUPERPLANE_RUNNER_MAX_CAPACITY=1 \
+SUPERPLANE_RUNNER_WARM_CAPACITY=0 \
+SUPERPLANE_CONFIG_ONLY=yes \
+./install.sh
+```
+
+**24 GB note:** always set `SUPERPLANE_RUNNER_MAX_CAPACITY=1` and `SUPERPLANE_RUNNER_WARM_CAPACITY=0`. With 8 GiB the core stack consumes ~2–3 GiB at rest; the runner needs the remainder. Do not increase max capacity on this hardware.
+
+Replace `superplane.example.com` before running. On a fresh install this creates `superplane.env`, `rabbitmq.env`, `fleet-manager.env`, `fleet-manager.yaml`, and OIDC keys. The ARM64 fleet uses runner v0.3.0 and Fleet Manager v0.2.0-docker (do not independently change these versions).
+
+Verify relevant nonsecret settings only; avoid printing the entire env file:
+
+```bash
+grep -E '^(BASE_URL|WEBHOOKS_BASE_URL|SUPERPLANE_DOMAIN|REDIRECT_HTTP_REQUESTS|BLOCK_SIGNUP|OWNER_SETUP_ENABLED|SUPERPLANE_RUNNER_(MAX|WARM)_CAPACITY)=' superplane.env
+cat fleet-manager.yaml
+ls -ld . oidc
+ls -l *.env
+```
+
+Expected `BASE_URL=https://superplane.example.com`, HTTPS webhook URL, blocked signups, max runner 1, warm 0; fleet has `architecture: arm64` and `runnerApiUrl: http://app:8000`. The private Docker network means the runner can reach app without Cloudflare Access. Keep the installation folder restricted; do not sync generated keys/secrets into Git.
+
+### 9.3 Change the Caddy origin; preserve vendor configuration
+
+Save the original proxy and Compose files in the same secured directory. Replace Caddyfile with an explicit HTTP listener for the configured hostname:
+
+```bash
+cp -p Caddyfile Caddyfile.vendor
+cp -p docker-compose.yml docker-compose.yml.vendor
+cat > Caddyfile <<'CADDY'
+http://{$SUPERPLANE_DOMAIN} {
+    reverse_proxy app:8000 {
+        header_up X-Forwarded-Proto https
+    }
+}
+CADDY
+```
+
+Change just the published Caddy ports in the stock Compose file (not the app, database or Fleet Manager). Use this guarded v1.1.1-specific patch; it fails if the expected two-line block has changed. The listener is HTTP 80 inside Caddy's container, bound to 8080 on guest loopback:
+
+```bash
+python3 - <<'PY'
+from pathlib import Path
+p = Path('docker-compose.yml')
+s = p.read_text()
+old = '      - "80:80"\n      - "443:443"'
+new = '      - "127.0.0.1:8080:80"'
+assert s.count(old) == 1, 'Unexpected Compose release; inspect caddy ports before proceeding'
+p.write_text(s.replace(old, new, 1))
+PY
+
+diff -u docker-compose.yml.vendor docker-compose.yml || true
+docker compose config --quiet
+```
+
+The installer exports absolute OIDC host paths before starting; the Compose file also defaults to `./oidc`. Preserve that path and run Compose from this directory. Pull the stock images and the runner image yourself because config-only mode ended before pulls:
+
+```bash
+docker compose pull
+# Match the release's documented runner version.
+docker pull ghcr.io/superplanehq/runner:v0.3.0
+
+docker compose run --rm --no-deps --entrypoint caddy caddy \
+  validate --config /etc/caddy/Caddyfile --adapter caddyfile
+
+docker compose up -d --wait
+```
+
+Check:
+
+```bash
+docker compose ps -a
+docker compose logs --tail=80 app caddy fleet-manager
+curl -fsS -H 'Host: superplane.example.com' \
+  http://127.0.0.1:8080/health
+ss -lnt | grep -E ':(8080|443|80)\b' || true
+```
+
+Health must return 200, the origin should bind to `127.0.0.1:8080` only, and no public Caddy ports 80/443 should be listening. `prepare-volumes` exiting successfully is normal. Check `docker compose port caddy 80`. With current Docker Engine, loopback-bound published ports should not be reachable from another guest or LAN; validate from coding-01 or another VM using the SuperPlane guest IP. If reachable, stop Caddy and resolve Docker networking before publishing the tunnel.
+
+### 9.4 Configure the public hostname in Cloudflare
+
+Use the company's Cloudflare account and DNS zone. In Cloudflare One / Networking > Tunnels, create a remotely managed `cloudflared` tunnel named `eddi-superplane`. Use the Linux ARM64 connector instructions shown, with the official apt repository or signed package. Install the agent on the **same SuperPlane guest**. The dashboard provides the service install command, generally `sudo cloudflared service install TOKEN`. Treat the token as a secret; disable local history for the command or use the currently documented token file installation option. Do not commit or screenshot the token. Rotate it if exposed. Confirm:
+
+```bash
+sudo systemctl is-enabled cloudflared
+sudo systemctl is-active cloudflared
+sudo journalctl -u cloudflared -n 50 --no-pager
+```
+
+Do not publish an unclaimed owner setup page to the internet. First create a Cloudflare Access **self-hosted application** for the exact SuperPlane hostname, with an allow policy scoped only to your approved company identity via your IdP (and MFA if available). Don't add any webhook bypass yet. Then in the tunnel's published application routes, add the exact hostname and set:
+
+| Setting | Value |
+|---|---|
+| Public hostname | superplane.example.com |
+| Service type | HTTP |
+| Service URL | http://127.0.0.1:8080 |
+| HTTP Host Header (if needed) | superplane.example.com |
+| Origin TLS settings | not applicable to this loopback HTTP service |
+
+The tunnel creates the DNS mapping; remove a conflicting record only if you own it and have verified it is safe to do so. Enable edge HTTPS redirects for this hostname using a scoped redirect rule (don't change unrelated zone-wide settings without approval). No inbound router ports are required; the connector needs outbound Cloudflare connectivity. Disable caching of the app/API for this hostname and avoid blanket bot challenges or interactive challenges on webhook routes. Do not send HTTP traffic directly to the app.
+
+From the MacBook open `https://superplane.example.com/health` in an authenticated browser. Expect a successful response after Access login. With Access enabled, anonymous curl can return a redirect to Access instead of 200 — that's correct. When debugging an authenticated route, use the browser network inspector or a tightly scoped Access service credential, not a broad bypass. Check TLS with Safari and confirm no redirect loop. An HTTPS response at the public edge is not enough if the origin remains unhealthy.
+
+### 9.5 Complete owner setup immediately
+
+Open `https://superplane.example.com/setup`, pass Cloudflare Access, and create your SuperPlane owner account with a strong unique password. Continue with Community edition, skip email setup if not needed. Restrict signups and users. Never expose an unclaimed setup page or public anonymous admin API. Keep SuperPlane's own application auth even behind Access.
+
+Now sign in on the iPhone using Safari on cellular, authenticate through Access and then SuperPlane. Optionally add the page to your Home Screen. This public HTTPS URL is the same on and off your LAN.
+
+### 9.6 Public webhook exceptions (only after setup)
+
+GitHub and Linear cannot complete an interactive Access login. Use Cloudflare Access public path overrides (or separately scoped Bypass rules if your dashboard doesn't have overrides yet), using the **exact** machine-facing endpoints, not an entire API prefix.
+
+For the installation GitHub App, documented receiver:
+
+```
+/api/v1/github/app/webhook
+```
+
+The setup URL `/api/v1/github/app/setup` is normally a browser return flow: keep it protected initially; verify the actual GitHub setup redirect. For Linear and additional event triggers, the tagged source uses `/api/v1/webhooks/<receiver-id>` endpoints. Register the integration, copy the exact URL SuperPlane produces, and add that path as a public override; if registration requires reachability immediately, narrowly expose an intended receiver route and tighten it once the actual URLs are known. Do not expose the entire `/api/v1/*` namespace, and don't expose `/setup`. Require provider webhook signatures/credentials in SuperPlane. Never bypass auth for an arbitrary API solely to silence a 403. Apply method restrictions at Cloudflare if suitable for documented provider verification and delivery. Use the actual configured paths, including any callback paths generated by the installed release. Browser OAuth callbacks can normally remain behind Access because the user is navigating in the authenticated browser. Verify each callback instead of guessing.
+
+Check access anonymously in a private browser window: UI and `/setup` must not be anonymously available. Confirm the provider can deliver a valid signed webhook and an invalid/unauthed request fails. Cloudflare Access complements, but does not replace, SuperPlane auth or provider signature validation.
+
+### 9.7 24 GB–specific capacity notes
+
 - If the runner OOMs during a task, resize SuperPlane to 10 GiB by stopping coding-02 first:
 
 ```bash
@@ -297,7 +444,46 @@ sudo journalctl -k --since today | grep -Ei 'oom|out of memory|killed process'
 
 ## 10. Connect GitHub and Linear and test SuperPlane
 
-Identical to the 32 GB runbook. Same GitHub App, Linear integration, test runner procedure and acceptance tests.
+### 10.1 GitHub installation app
+
+Use https://docs.superplane.com/self-hosting/github-app/ and SuperPlane's workspace setup. Choose a company-owned GitHub account/organization; create the installation's own GitHub App and install on one **test repository** first. Do not install on all repositories by default or grant organization permissions not required by SuperPlane. The app creation normally stores the ID/private key/webhook secret for you. Its setup and webhook URLs are:
+
+```
+https://superplane.example.com/api/v1/github/app/setup
+https://superplane.example.com/api/v1/github/app/webhook
+```
+
+Verify you can list the selected repo. In GitHub App settings > Advanced / Recent Deliveries, inspect the initial ping/delivery and success status. Retry a failed delivery only after correcting the issue. Start with a safe automation that reads metadata or creates a branch in the test repo and opens a draft PR. Require normal review and checks. GitHub App authentication for SuperPlane is separate from coding VM Git credentials and separate from optional GitHub sign-in (which uses an OAuth App).
+
+### 10.2 Linear
+
+In SuperPlane's integration settings, connect Linear using the approved workspace authorization flow. Administrator consent is needed for automatic webhook provisioning. Start with a dedicated test project or team; create an issue-event trigger filtered by an explicit label such as `agent-test`. Record the generated receiver URL and allow only that path through Access. A harmless test issue should create an automation run; check the provider's webhook status/event, SuperPlane event log, signature validation and expected filtering. Only allow automatic changes to test issues until verified. Later use explicit eligibility labels (e.g. `agent-ready`) and human approval gates before writing to tickets or repos.
+
+### 10.3 Test the local ARM64 runner
+
+Create a simple automation on the local fleet using the available shell/agent execution component. Begin with a short task that prints the architecture and success marker without credentials or customer data:
+
+```bash
+uname -m
+printf '%s\n' 'superplane-runner-ok'
+```
+
+In the guest, monitor:
+
+```bash
+cd ~/services/superplane
+docker compose logs -f fleet-manager
+# In a second terminal while running a test task:
+docker ps
+docker stats --no-stream
+free -h
+```
+
+Expect one on-demand ARM64 runner; with warm capacity zero it starts on demand and should be removed after completion. Run two tasks and verify the second waits for capacity instead of provisioning beyond max 1. Check it can access a permitted test repo and report status. Do not assume every GitHub action or Docker image supports ARM64. For x86-only heavy jobs or scaling, use approved remote compute (e.g. EC2 supported by Fleet Manager) rather than exhausting the Mini.
+
+**24 GB note:** on this hardware, running a runner task while both coding VMs are active is peak load. Monitor `memory_pressure` on the host during the first few runner tests. If pressure goes yellow, stop coding-02 before dispatching runner tasks as a standard practice.
+
+**Acceptance test:** a labelled test Linear issue can trigger a SuperPlane job, the job creates a safe change on a branch in a test repo, a PR opens, and GitHub webhook status returns. Test both original and duplicate delivery behavior; automation should be idempotent and avoid opening multiple PRs for the same issue. Require approval for merge, deploy, or production access; do not turn a generic issue webhook into unattended arbitrary command execution.
 
 ## 11. Day-to-day operations and capacity
 
