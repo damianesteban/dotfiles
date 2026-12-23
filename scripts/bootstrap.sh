@@ -191,27 +191,8 @@ done
 ok "Shell tools ready (bat, lsd, starship, atuin, direnv, etc.)"
 
 # =============================================================================
-step "6/11 — Docker Desktop + Lima"
+step "6/11 — Lima"
 # =============================================================================
-
-# --- Docker Desktop ---
-if [[ -d "/Applications/Docker.app" ]]; then
-    ok "Docker Desktop already installed"
-else
-    info "Installing Docker Desktop..."
-    brew install --cask docker 2>/dev/null || true
-    if [[ -d "/Applications/Docker.app" ]]; then
-        ok "Docker Desktop installed — open it to complete setup"
-    else
-        warn "Docker Desktop install failed — download from docker.com/products/docker-desktop"
-    fi
-fi
-
-if need docker; then
-    ok "Docker CLI available"
-else
-    warn "Docker CLI not found — open Docker Desktop first, then re-run"
-fi
 
 # --- Lima ---
 if need limactl; then
