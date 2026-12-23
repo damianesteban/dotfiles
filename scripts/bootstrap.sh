@@ -90,7 +90,7 @@ step "3/11 — Chezmoi: apply dotfiles + encrypted credentials"
 
 if [[ -d "$HOME/.local/share/chezmoi" ]]; then
     info "Updating existing chezmoi source..."
-    chezmoi update --apply=false 2>/dev/null || true
+    chezmoi update --force 2>/dev/null || true
 else
     info "Cloning dotfiles from github.com/${DOTFILES_REPO}/dotfiles..."
     chezmoi init "$DOTFILES_REPO" 2>/dev/null
