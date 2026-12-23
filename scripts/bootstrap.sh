@@ -262,6 +262,16 @@ else
     need omp && ok "OMP installed" || warn "OMP install failed — visit https://omp.sh"
 fi
 
+# --- OMP config ---
+CHEZMOI_SRC="$(chezmoi source-path)"
+if [[ -d "$CHEZMOI_SRC/dot_omp/agent" ]]; then
+    info "Deploying OMP config..."
+    mkdir -p "$HOME/.omp/agent"
+    cp -f "$CHEZMOI_SRC/dot_omp/agent/config.yml" "$HOME/.omp/agent/config.yml"
+    cp -f "$CHEZMOI_SRC/dot_omp/agent/mcp.json" "$HOME/.omp/agent/mcp.json"
+    ok "OMP config deployed"
+fi
+
 # --- OpenCode ---
 if need opencode; then
     ok "OpenCode already installed"
@@ -269,6 +279,34 @@ else
     info "Installing OpenCode..."
     curl -fsSL https://opencode.ai/install | bash || true
     [[ -f "$HOME/.opencode/bin/opencode" ]] && ok "OpenCode installed" || warn "OpenCode install failed — visit https://opencode.ai"
+fi
+
+# --- OpenCode config ---
+if [[ -d "$CHEZMOI_SRC/dot_config/opencode" ]]; then
+    info "Deploying OpenCode config..."
+    OC_DIR="$HOME/.config/opencode"
+    mkdir -p "$OC_DIR"
+    for f in opencode.json cli.json AGENTS.md tui.jsonc service.json herdr-tui-session.js; do
+        [[ -f "$CHEZMOI_SRC/dot_config/opencode/$f" ]] && cp -f "$CHEZMOI_SRC/dot_config/opencode/$f" "$OC_DIR/$f"
+    done
+    # Copy directories
+    for d in skills damian-factory plugins herdr-opencode; do
+        [[ -d "$CHEZMOI_SRC/dot_config/opencode/$d" ]] && cp -Rf "$CHEZMOI_SRC/dot_config/opencode/$d" "$OC_DIR/"
+    done
+    ok "OpenCode config deployed"
+fi
+
+# --- OMP skill symlinks → OpenCode skills ---
+if [[ -d "$HOME/.config/opencode/skills" ]]; then
+    info "Linking OMP skills → OpenCode skills..."
+    mkdir -p "$HOME/.omp/agent/skills"
+    for skill_dir in "$HOME/.config/opencode/skills"/*/; do
+        skill_name="$(basename "$skill_dir")"
+        ln -sfn "$HOME/.config/opencode/skills/$skill_name" "$HOME/.omp/agent/skills/$skill_name"
+    done
+    # Symlink shared AGENTS.md
+    ln -sfn "$HOME/.config/opencode/AGENTS.md" "$HOME/.omp/agent/AGENTS.md"
+    ok "OMP skills linked"
 fi
 
 # --- Claude Code ---

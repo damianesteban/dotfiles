@@ -1,3 +1,4 @@
 .DS_Store
 dot_config/gh/private_*
 dot_config/raycast/private_*
+node_modules/

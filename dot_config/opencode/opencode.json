@@ -1,0 +1,104 @@
+{
+  "experimental": {
+    "subagent_depth": 3
+  },
+  "mcp": {
+      "github": {
+        "type": "remote",
+        "url": "https://api.githubcopilot.com/mcp/",
+        "enabled": true,
+        "oauth": false,
+        "headers": {
+          "Authorization": "Bearer {env:GITHUB_PAT}"
+        }
+    },
+    "neon": {
+      "type": "remote",
+      "url": "https://mcp.neon.tech/mcp"
+    },
+    "aws-mcp": {
+      "type": "local",
+      "command": [
+        "uvx",
+        "mcp-proxy-for-aws-cli@latest",
+        "https://aws-mcp.us-east-1.api.aws/mcp",
+        "--read-only",
+        "--metadata",
+        "AWS_REGION=us-east-1"
+      ],
+      "environment": {
+        "AWS_MCP_PROXY_PROFILES": "eddi-dev-investigate eddi-staging-investigate eddi-prod-investigate eddi-tooling-investigate",
+        "AWS_REGION": "us-east-1"
+      }
+    },
+    "linear": {
+      "type": "remote",
+      "url": "https://mcp.linear.app/mcp"
+    },
+    "figma": {
+      "type": "remote",
+      "url": "https://mcp.figma.com/mcp"
+    },
+    "servers": {
+      "cloudflare": {
+        "type": "remote",
+        "url": "https://mcp.cloudflare.com/mcp"
+      },
+      "cloudflare-docs": {
+        "type": "remote",
+        "url": "https://docs.mcp.cloudflare.com/mcp"
+      },
+      "cloudflare-observability": {
+        "type": "remote",
+        "url": "https://observability.mcp.cloudflare.com/mcp"
+      },
+      "temporal-docs": {
+        "type": "remote",
+        "url": "https://temporal.mcp.kapa.ai"
+      },
+      "workos": {
+        "type": "remote",
+        "url": "https://mcp.workos.com/mcp"
+      },
+      "figma": {
+        "type": "remote",
+        "url": "https://mcp.figma.com/mcp"
+      },
+      "ampcode": {
+        "type": "remote",
+        "url": "https://ampcode.com/mcp"
+      },
+      "mailagent": {
+        "type": "remote",
+        "url": "https://api.webmailagent.com/mcp",
+        "oauth": false,
+        "headers": {
+          "Authorization": "Bearer {file:~/.config/opencode/secrets/mailagent-api-key}"
+        }
+      }
+    },
+    "posthog": {
+      "type": "remote",
+      "url": "https://mcp.posthog.com/mcp"
+    }
+  },
+  "$schema": "https://opencode.ai/config.json",
+  "plugins": [
+    "./damian-factory/plugin",
+    "@ex-machina/opencode-anthropic-auth@next",
+    "@openchamber/opencode-claude@1.3.8",
+    "context-mode"
+  ],
+  "permissions": [
+    {
+      "action": "read",
+      "resource": "*.env",
+      "effect": "allow"
+    },
+    {
+      "action": "read",
+      "resource": "*.env.*",
+      "effect": "allow"
+    }
+  ]
+}

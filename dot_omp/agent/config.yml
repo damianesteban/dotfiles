@@ -1,0 +1,33 @@
+modelRoles: {}
+symbolPreset: nerd
+composer:
+  shape: band
+  providerIcon: true
+theme:
+  dark: dark-rose-pine
+  light: light-coral
+setupVersion: 3
+update:
+  auto: true
+enabledProviders:
+  - opencode
+commands:
+  enableOpencodeUser: true
+dev:
+  autoqaConsent: granted
+statusLine:
+  preset: nerd
+  separator: powerline-thin
+tui:
+  textSizing: false
+  codexResetFireworks: true
+display:
+  shimmer: classic
+  subagentLivePreview: false
+  toolActivity: concise
+memory:
+  backend: mnemopi
+bash:
+  enabled: true
+github:
+  enabled: true

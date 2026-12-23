@@ -1,0 +1,43 @@
+{
+  "$schema": "https://raw.githubusercontent.com/can1357/oh-my-pi/main/packages/coding-agent/src/config/mcp-schema.json",
+  "mcpServers": {
+    "neon": {
+      "type": "http",
+      "url": "https://mcp.neon.tech/mcp?readonly=true&secrets=none"
+    },
+    "launchdarkly": {
+      "type": "http",
+      "url": "https://mcp.launchdarkly.com/mcp?toolsets=flags&writes=none"
+    },
+    "linear": {
+      "type": "http",
+      "url": "https://mcp.linear.app/mcp"
+    },
+    "posthog": {
+      "type": "http",
+      "url": "https://mcp.posthog.com/mcp?readonly=true&project_id=746224",
+      "headers": {},
+      "auth": {
+        "type": "oauth",
+        "credentialId": "mcp_oauth:profile:default:https://mcp.posthog.com/mcp?readonly=true&project_id=746224",
+        "tokenUrl": "https://oauth.posthog.com/oauth/token/",
+        "clientId": "hkrJjuen5keqsdrRofWK0OCYmBWZkHSxgUL5vOgY",
+        "resource": "https://mcp.posthog.com/mcp"
+      },
+      "oauth": {
+        "clientId": "hkrJjuen5keqsdrRofWK0OCYmBWZkHSxgUL5vOgY"
+      }
+    },
+    "figma": {
+      "type": "http",
+      "url": "https://mcp.figma.com/mcp",
+      "auth": {
+        "type": "oauth",
+        "credentialId": "mcp_oauth:profile:default:https://mcp.figma.com/mcp",
+        "tokenUrl": "https://api.figma.com/v1/oauth/token",
+        "resource": "https://mcp.figma.com/mcp",
+        "clientId": "4RymDRWmRAfpkoshM47Uyu"
+      }
+    }
+  }
+}
