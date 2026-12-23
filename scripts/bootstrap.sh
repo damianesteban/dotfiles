@@ -33,7 +33,7 @@ need()  { command -v "$1" &>/dev/null; }
 
 DOTFILES_REPO="damianesteban"
 SUPERPLANE_VERSION="v1.1.1"
-TAILSCALE_MAS_ID="1475387142"
+
 
 # =============================================================================
 step "Pre-flight checks"
@@ -81,8 +81,8 @@ eval "$(/opt/homebrew/bin/brew shellenv)"
 ok "Homebrew ready ($(brew --version | head -1))"
 
 # --- Install essentials before chezmoi apply ---
-info "Installing age, chezmoi, git, gh, mas..."
-brew install age chezmoi git gh mas 2>/dev/null || true
+info "Installing age, chezmoi, git, gh..."
+brew install age chezmoi git gh 2>/dev/null || true
 
 # =============================================================================
 step "3/11 — Chezmoi: apply dotfiles + encrypted credentials"
@@ -214,8 +214,8 @@ step "7/11 — Tailscale"
 if [[ -d "/Applications/Tailscale.app" ]]; then
     ok "Tailscale already installed"
 else
-    info "Installing Tailscale from Mac App Store..."
-    mas install "$TAILSCALE_MAS_ID" 2>/dev/null || true
+    info "Installing Tailscale..."
+    brew install --cask tailscale 2>/dev/null || true
     if [[ -d "/Applications/Tailscale.app" ]]; then
         ok "Tailscale installed — open it to sign in"
     else
